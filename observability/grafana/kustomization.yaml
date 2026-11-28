@@ -1,0 +1,25 @@
+# Kubernetes view of this directory for deploy/k8s (the Grafana sidecar of kube-prometheus-stack
+# loads labelled ConfigMaps). Compose mounts the same files, so there is one copy of each.
+# Rules and dashboard use the data source UID football-results-prometheus.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+generatorOptions:
+  disableNameSuffixHash: true
+
+configMapGenerator:
+  - name: football-results-dashboards
+    files:
+      - dashboards/football-results.json
+    options:
+      labels:
+        grafana_dashboard: "1"
+      annotations:
+        grafana_folder: Football Results
+  - name: football-results-alerts
+    files:
+      - provisioning/alerting/rules.yaml
+      - provisioning/alerting/policies.yaml
+    options:
+      labels:
+        grafana_alert: "1"

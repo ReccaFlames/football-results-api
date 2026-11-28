@@ -1,0 +1,115 @@
+# The API. docker-entrypoint.sh runs `alembic upgrade head`, then Uvicorn, so two API pods must
+# never start together: one replica, `Recreate`.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: football-results
+      app.kubernetes.io/component: api
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: football-results
+        app.kubernetes.io/component: api
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: api
+          image: ghcr.io/reccaflames/football-results-api
+          ports:
+            - name: http
+              containerPort: 8000
+          envFrom:
+            - configMapRef:
+                name: football-results
+            - configMapRef:
+                name: football-results-instance
+            - secretRef:
+                name: football-results-secrets
+          env:
+            - name: FOOTBALL_RESULTS_API_KEYS_FILE
+              value: /app/secrets/api-keys.yaml
+            - name: DB_USER
+              valueFrom:
+                secretKeyRef:
+                  name: football-db-app
+                  key: username
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: football-db-app
+                  key: password
+            - name: FOOTBALL_RESULTS_DATABASE_URL
+              value: postgresql+psycopg_async://$(DB_USER):$(DB_PASSWORD)@football-db-rw:5432/football
+          # Migrations run before Uvicorn listens.
+          startupProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 5
+            failureThreshold: 60
+          # /health is 503 while the database is down: stop routing, but do not restart.
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 3
+          livenessProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: 100m
+              memory: 192Mi
+            limits:
+              cpu: "1"
+              memory: 384Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: api-keys
+              mountPath: /app/secrets
+              readOnly: true
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi
+        - name: api-keys
+          persistentVolumeClaim:
+            claimName: api-keys
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: api
+  labels:
+    app.kubernetes.io/name: football-results
+    app.kubernetes.io/component: api
+spec:
+  selector:
+    app.kubernetes.io/name: football-results
+    app.kubernetes.io/component: api
+  ports:
+    - name: http
+      port: 8000
+      targetPort: http

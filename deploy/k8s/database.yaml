@@ -1,0 +1,25 @@
+# PostgreSQL through the CloudNativePG operator. The operator creates the Secret
+# football-db-app (username, password) and the Service football-db-rw. Backups (Barman Cloud
+# plugin to B2) come from the overlay.
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: football-db
+spec:
+  instances: 1
+  imageName: ghcr.io/cloudnative-pg/postgresql:17.12-minimal-trixie
+  bootstrap:
+    initdb:
+      database: football
+      owner: football
+  postgresql:
+    parameters:
+      shared_buffers: 256MB
+  storage:
+    size: 10Gi
+  resources:
+    requests:
+      cpu: 100m
+      memory: 512Mi
+    limits:
+      memory: 768Mi

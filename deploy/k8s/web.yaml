@@ -1,0 +1,84 @@
+# The Whistleprint landing page. It calls the API through the `api` Service and appends the
+# connecting hop (Traefik) to X-Forwarded-For; FOOTBALL_RESULTS_WEB_PUBLIC_API_URL stays unset
+# because it shares the API's origin, so its links stay relative.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: football-results
+      app.kubernetes.io/component: web
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: football-results
+        app.kubernetes.io/component: web
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: web
+          image: ghcr.io/reccaflames/football-results-web
+          ports:
+            - name: http
+              containerPort: 8001
+          env:
+            - name: FOOTBALL_RESULTS_WEB_API_URL
+              value: http://api:8000
+          # The favicon is static: the probe does not depend on the API.
+          readinessProbe:
+            httpGet:
+              path: /favicon.ico
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 3
+          livenessProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: 25m
+              memory: 64Mi
+            limits:
+              cpu: 250m
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 16Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: web
+  labels:
+    app.kubernetes.io/name: football-results
+    app.kubernetes.io/component: web
+spec:
+  selector:
+    app.kubernetes.io/name: football-results
+    app.kubernetes.io/component: web
+  ports:
+    - name: http
+      port: 8001
+      targetPort: http

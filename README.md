@@ -1095,7 +1095,8 @@ The Compose deployment runs PostgreSQL, the API, the scheduler, and the landing 
 Ubuntu machine ([services and routes](docs/DEPLOYMENT.md#services-and-routes)).
 Before the first deployment, work through the checklist in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 For a home server running k3s (Flux, Cloudflare Tunnel, Tailscale), see the plan in
-[docs/SELF-HOSTED.md](docs/SELF-HOSTED.md).
+[docs/SELF-HOSTED.md](docs/SELF-HOSTED.md); its Kustomize base is `deploy/k8s/` (no secrets, no
+hostname; the overlay contract is in [The app base](docs/SELF-HOSTED.md#the-app-base)).
 
 1. Install Docker Engine and the Docker Compose plugin.
 2. Copy the project to the server.
@@ -1540,7 +1541,15 @@ Set `TEST_POSTGRES_PORT` to use a port other than 55432.
 `.github/workflows/ci.yml` runs on every push and pull request on Python 3.12. It installs
 dependencies from `uv.lock` (`--locked`), runs ruff lint and format checks, renders migrations
 offline, and runs all tests against a PostgreSQL 17 service container. In CI, missing integration
-database configuration is an error rather than a skip.
+database configuration is an error rather than a skip. A second job, `manifests`, renders
+`deploy/k8s/` with `kubectl kustomize` and validates it with `kubeconform -strict` (Kubernetes
+and CRD schemas); locally:
+
+~~~bash
+kubectl kustomize deploy/k8s | docker run --rm -i ghcr.io/yannh/kubeconform:v0.8.0 -strict \
+  -summary -schema-location default \
+  -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' -
+~~~
 
 `.github/workflows/images.yml` runs on every push to `main`: it reruns CI and, when green, builds
 `Dockerfile` and `web/Dockerfile` for `linux/amd64` and pushes `ghcr.io/reccaflames/football-results-api`

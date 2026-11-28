@@ -1,0 +1,66 @@
+# Path routes on one host (docs/SELF-HOSTED.md, "Routes"): the landing paths go to web, the rest
+# to api. The overlay replaces football.example.invalid in both Ingresses; until then nothing
+# matches, so the base can never catch another experiment's traffic. Cloudflare terminates TLS
+# and cloudflared speaks plain HTTP to Traefik's `web` entry point.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: web
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: web
+    traefik.ingress.kubernetes.io/router.priority: "100"
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: football.example.invalid
+      http:
+        paths:
+          - path: /
+            pathType: Exact
+            backend:
+              service:
+                name: web
+                port:
+                  name: http
+          - path: /request-access
+            pathType: Exact
+            backend:
+              service:
+                name: web
+                port:
+                  name: http
+          - path: /static/
+            pathType: Prefix
+            backend:
+              service:
+                name: web
+                port:
+                  name: http
+          - path: /favicon.ico
+            pathType: Exact
+            backend:
+              service:
+                name: web
+                port:
+                  name: http
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: api
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: web
+    traefik.ingress.kubernetes.io/router.priority: "1"
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: football.example.invalid
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: api
+                port:
+                  name: http

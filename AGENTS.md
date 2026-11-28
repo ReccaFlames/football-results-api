@@ -43,6 +43,7 @@ API.
 | `docs/PRIVATE.md` | Private instance guide (ADR 0008): invited users, expiring keys, `keys` commands |
 | `docs/DEPLOYMENT.md` | First-deployment checklist; services, Caddy path routes, and the trusted-proxy chain |
 | `docs/SELF-HOSTED.md` | Home server plan (ADR 0011): private instance on single-node k3s, Flux from GHCR, Cloudflare Tunnel, Tailscale; roadmap item 22 |
+| `deploy/k8s/` | Kustomize base for the home server (no secrets, hostname, or namespace): `api`, `scheduler`, `web`, `toolbox` Deployments, Ingress path routes, keys PVC, CloudNativePG `Cluster`, NetworkPolicies, ServiceMonitor; overlay contract in `docs/SELF-HOSTED.md` |
 | `app/repository.py` | `PostgresResultRepository`: seeding, queries, atomic season replace, scheduler claims; access requests (create, list, approve, reject, claim, purge; `CLAIM_WINDOW`, `UNAPPROVED_RETENTION`); OAuth codes, grants, and tokens (`OAUTH_*` lifetimes, refresh rotation with reuse detection) |
 | `app/models.py` | Pydantic API/domain models (`Competition`, `SeasonSource`, `ScrapedMatch`, `MatchResult`, ...) |
 | `app/db_models.py` | SQLAlchemy ORM tables |
@@ -68,7 +69,7 @@ API.
 | `.github/workflows/release.yml` | Dormant `v*` tag release: reuses CI, version and placeholder checks, PyPI trusted publishing, MCP Registry via GitHub OIDC |
 | `evals/` | Agent evals with `copilot -p` (CLI + skill and MCP) against a local demo stack; manual chat-client checklist. Never in pytest or CI |
 | `keycloak/` | Realm import for the `oauth-example` Compose profile (no users, no secrets) |
-| `observability/` | Prometheus scrape config and Grafana provisioning (data source, dashboard, alert rules, policy; the Telegram contact point is in `compose.yaml`) for the `observability` Compose profile |
+| `observability/` | Prometheus scrape config and Grafana provisioning (data source, dashboard, alert rules, policy; the Telegram contact point is in `compose.yaml`) for the `observability` Compose profile; `grafana/kustomization.yaml` turns the same dashboard and rules into labelled ConfigMaps for `deploy/k8s/` |
 | `GLOSSARY.md` | Domain terms (stale season, stalled scheduler, grace period) |
 | `tests/` | pytest; API tests use `FakeRepository` and need no database; `test_cli.py` runs the CLI against the app in-process; `test_web.py` runs the landing app against a fake API (and the app in-process) |
 | `tests/integration/` | Repository and migration tests against real PostgreSQL, plus the access request flow through the API and `python -m app.config` (skipped without `FOOTBALL_RESULTS_TEST_DATABASE_URL`) |
@@ -226,9 +227,16 @@ CI (`.github/workflows/ci.yml`) runs all of these on every push and pull request
   Compose files with `ComposeLoader`. Caddy on the host routes `/`, `/request-access`,
   `/static/*`, and `/favicon.ico` to the landing app and everything else to the API (Caddyfiles
   in `docs/DEMO.md` and `docs/PRIVATE.md`, overview in `docs/DEPLOYMENT.md`): the API must keep
-  no route on those paths, and a new landing path needs the matcher updated in both guides.
+  no route on those paths, and a new landing path needs the matcher updated in both guides and
+  in the `web` Ingress (`deploy/k8s/ingress.yaml`).
   `FOOTBALL_RESULTS_TRUSTED_PROXIES=172.16.0.0/12` covers Caddy (the Compose gateway) and the
   landing container.
+- Home server base (`deploy/k8s/`, ADR 0011): Flux applies it from `main` while images arrive
+  later through CI, so a manifest change must also work with the previous image (add a setting
+  with a default first). Keep `api` at one replica with `Recreate` (its entrypoint migrates),
+  every pod's restricted security context, and the ServiceMonitor's `job` label. Secrets,
+  hostname, namespace, and backups belong to the `homelab` overlay (contract in
+  `docs/SELF-HOSTED.md`). CI (`manifests` job) validates it with `kubeconform -strict`.
 - Observability: `/metrics` (not an OpenAPI operation, rate-limit exempt) and the `Admin`
   operations need an API key; `/metrics` also accepts `Authorization: Bearer`. Scheduler and
   season metrics are computed from PostgreSQL at scrape time with the rules in

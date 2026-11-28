@@ -1,0 +1,25 @@
+# Prometheus (kube-prometheus-stack) scrapes /metrics with an admin key from the overlay's Secret
+# prometheus-api-key. The job label must stay football-results-api: the Grafana dashboard and
+# alert rules in observability/grafana/ select on it.
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: api
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: football-results
+      app.kubernetes.io/component: api
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 30s
+      authorization:
+        type: Bearer
+        credentials:
+          name: prometheus-api-key
+          key: token
+      relabelings:
+        - action: replace
+          targetLabel: job
+          replacement: football-results-api
