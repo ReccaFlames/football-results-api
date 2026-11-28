@@ -596,7 +596,7 @@ the maintainer runs `scripts/publish-wizard.sh`.
       single-node k3s cluster at home, delivered by Flux from GHCR images, public through a
       Cloudflare Tunnel, administered over Tailscale. Nothing is published (no `v*` tag)
   - [x] 22-0. Plan, ADR 0011, roadmap item
-  - [ ] 22a. GitHub: public repository, `main` pushed and protected, CI green (operator step)
+  - [x] 22a. GitHub: public repository, `main` pushed and protected, CI green (operator step)
   - [ ] 22b. Image workflow: on green `main`, build `api` and `web` for `linux/amd64` to public
         GHCR, tagged `main-<run_number>-<short sha>`
   - [ ] 22c. `deploy/k8s/` Kustomize base (Deployments with `Recreate`, Services, path routes,

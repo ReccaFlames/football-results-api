@@ -1542,6 +1542,11 @@ dependencies from `uv.lock` (`--locked`), runs ruff lint and format checks, rend
 offline, and runs all tests against a PostgreSQL 17 service container. In CI, missing integration
 database configuration is an error rather than a skip.
 
+`.github/workflows/images.yml` runs on every push to `main`: it reruns CI and, when green, builds
+`Dockerfile` and `web/Dockerfile` for `linux/amd64` and pushes `ghcr.io/reccaflames/football-results-api`
+and `ghcr.io/reccaflames/football-results-web` tagged `main-<run_number>-<short sha>`, for the
+home server ([docs/SELF-HOSTED.md](docs/SELF-HOSTED.md)). It publishes nothing else.
+
 Before deployment, run the Compose stack and exercise at least one real refresh against
 PostgreSQL.
 

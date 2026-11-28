@@ -64,6 +64,7 @@ API.
 | `scripts/set_demo_host.py` | Replaces the `FOOTBALL_DEMO_HOST` placeholder (server.json) and `DEMO_URL` (CLI) once; `--check` fails while one remains (ADR 0009) |
 | `scripts/publish-wizard.sh` | Interactive wizard for the one-time manual publish steps (GitHub repo, PyPI pending publisher, demo host, tag) |
 | `.github/dependabot.yml` | Weekly grouped dependency updates (uv, Actions, Docker, Compose) with a 7-day cooldown |
+| `.github/workflows/images.yml` | On green `main`: `api` and `web` images (`linux/amd64`) to GHCR, tagged `main-<run_number>-<short sha>` for Flux (ADR 0011) |
 | `.github/workflows/release.yml` | Dormant `v*` tag release: reuses CI, version and placeholder checks, PyPI trusted publishing, MCP Registry via GitHub OIDC |
 | `evals/` | Agent evals with `copilot -p` (CLI + skill and MCP) against a local demo stack; manual chat-client checklist. Never in pytest or CI |
 | `keycloak/` | Realm import for the `oauth-example` Compose profile (no users, no secrets) |
