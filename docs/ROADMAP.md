@@ -597,9 +597,9 @@ the maintainer runs `scripts/publish-wizard.sh`.
       Cloudflare Tunnel, administered over Tailscale. Nothing is published (no `v*` tag)
   - [x] 22-0. Plan, ADR 0011, roadmap item
   - [x] 22a. GitHub: public repository, `main` pushed and protected, CI green (operator step)
-  - [ ] 22b. Image workflow: on green `main`, build `api` and `web` for `linux/amd64` to public
+  - [x] 22b. Image workflow: on green `main`, build `api` and `web` for `linux/amd64` to public
         GHCR, tagged `main-<run_number>-<short sha>`
-  - [ ] 22c. `deploy/k8s/` Kustomize base (Deployments with `Recreate`, Services, path routes,
+  - [x] 22c. `deploy/k8s/` Kustomize base (Deployments with `Recreate`, Services, path routes,
         keys PVC, `toolbox`, CloudNativePG `Cluster`, NetworkPolicies, ServiceMonitor, Grafana
         dashboard and rules without diverging copies); CI step with `kubeconform -strict`;
         README and AGENTS.md

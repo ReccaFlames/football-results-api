@@ -1,0 +1,71 @@
+# The scheduler loop (python -m app.scheduler). Health is watched through /metrics and /health
+# (stalled scheduler), not a probe.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: scheduler
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: football-results
+      app.kubernetes.io/component: scheduler
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: football-results
+        app.kubernetes.io/component: scheduler
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: scheduler
+          image: ghcr.io/reccaflames/football-results-api
+          command: [python, -m, app.scheduler]
+          envFrom:
+            - configMapRef:
+                name: football-results
+            - configMapRef:
+                name: football-results-instance
+            - secretRef:
+                name: football-results-secrets
+          env:
+            - name: DB_USER
+              valueFrom:
+                secretKeyRef:
+                  name: football-db-app
+                  key: username
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: football-db-app
+                  key: password
+            - name: FOOTBALL_RESULTS_DATABASE_URL
+              value: postgresql+psycopg_async://$(DB_USER):$(DB_PASSWORD)@football-db-rw:5432/football
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi

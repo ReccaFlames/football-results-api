@@ -57,3 +57,33 @@ jobs:
 
       - name: Tests (unit and PostgreSQL integration)
         run: uv run pytest -q -rs
+
+  # The Kustomize base for the home server (docs/SELF-HOSTED.md); offline pytest never sees it.
+  manifests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      KUBECONFORM_VERSION: v0.8.0
+      KUBECONFORM_SHA256: 9bc2bffbf71f261128533edaf912153948b7ff238f9a531ae6d34466ec287883
+      KUBERNETES_VERSION: 1.37.0
+      # CRD schemas (CloudNativePG, Prometheus Operator) from a pinned catalog commit.
+      CRDS_CATALOG: https://raw.githubusercontent.com/datreeio/CRDs-catalog/b50f3fbc45169a14b6d2d3f767b32fd96ef4a3fa
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install kubeconform
+        run: |
+          set -euo pipefail
+          curl --fail --location --silent --show-error --output kubeconform.tar.gz \
+            "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz"
+          echo "${KUBECONFORM_SHA256}  kubeconform.tar.gz" | sha256sum --check --strict
+          tar xzf kubeconform.tar.gz kubeconform
+
+      - name: Validate deploy/k8s
+        run: |
+          set -euo pipefail
+          kubectl kustomize deploy/k8s > rendered.yaml
+          ./kubeconform -strict -summary -kubernetes-version "$KUBERNETES_VERSION" \
+            -schema-location default \
+            -schema-location "${CRDS_CATALOG}/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json" \
+            rendered.yaml

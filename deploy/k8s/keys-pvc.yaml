@@ -1,0 +1,12 @@
+# The API keys file (/app/secrets/api-keys.yaml). toolbox writes it with `python -m app.config
+# keys ...` (atomic replace in the same directory); api reads it and reloads on change. Both pods
+# mount this ReadWriteOnce volume, which works because the cluster has one node.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: api-keys
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 100Mi

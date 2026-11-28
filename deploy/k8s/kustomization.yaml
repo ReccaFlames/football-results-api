@@ -1,0 +1,44 @@
+# Kustomize base for the private home-server instance (docs/SELF-HOSTED.md, ADR 0011).
+# No secrets, no hostname, no namespace: the homelab overlay sets them and provides
+#   - ConfigMap football-results-instance: FOOTBALL_RESULTS_PUBLIC_BASE_URL,
+#     FOOTBALL_RESULTS_OPERATOR_CONTACT, FOOTBALL_RESULTS_USER_AGENT
+#   - Secret football-results-secrets: provider tokens and Telegram (FOOTBALL_RESULTS_* names)
+#   - Secret prometheus-api-key (key `token`): an admin key for the ServiceMonitor
+#   - the hostname in both Ingresses, the image tags, and the database backup settings.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: football-results
+
+resources:
+  - keys-pvc.yaml
+  - database.yaml
+  - api.yaml
+  - scheduler.yaml
+  - web.yaml
+  - toolbox.yaml
+  - ingress.yaml
+  - network-policies.yaml
+  - servicemonitor.yaml
+  # The Grafana dashboard and alert rules, generated from the files Compose also uses.
+  - ../../observability/grafana
+
+# Settings shared by api, scheduler, and toolbox; a change rolls the pods (name hash).
+configMapGenerator:
+  - name: football-results
+    literals:
+      - FOOTBALL_RESULTS_ANONYMOUS_ACCESS=false
+      # k3s pod network (--cluster-cidr): cloudflared, Traefik, and web are trusted hops.
+      - FOOTBALL_RESULTS_TRUSTED_PROXIES=10.42.0.0/16
+      - FOOTBALL_RESULTS_ANONYMIZE_LOG_IPS=true
+      - FOOTBALL_RESULTS_LOG_RETENTION_DAYS=14
+      - FOOTBALL_RESULTS_LOG_FORMAT=json
+
+# The overlay replaces these with the tag Flux image automation picks.
+images:
+  - name: ghcr.io/reccaflames/football-results-api
+    newTag: main-2-14b9d6b
+  - name: ghcr.io/reccaflames/football-results-web
+    newTag: main-2-14b9d6b
