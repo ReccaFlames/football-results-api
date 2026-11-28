@@ -109,7 +109,7 @@ How to use this list:
   reflects the change.
 - If scope changes, edit this list in the same PR.
 
-**Next up: item 22 (home server deployment), from 22a.** Plan in
+**Next up: item 22 (home server deployment), from 22e.** Plan in
 [SELF-HOSTED.md](SELF-HOSTED.md), decided 2026-11-27 ([ADR 0011](adr/0011-home-server-runs-single-node-k3s-with-flux.md)).
 Item 15 (MCP Registry) waits: its only open sub-task is published by hand from the release tag
 after the first deployment. Item 20 (built-in OAuth for chat clients) was taken ahead of 22 on
@@ -603,7 +603,7 @@ the maintainer runs `scripts/publish-wizard.sh`.
         keys PVC, `toolbox`, CloudNativePG `Cluster`, NetworkPolicies, ServiceMonitor, Grafana
         dashboard and rules without diverging copies); CI step with `kubeconform -strict`;
         README and AGENTS.md
-  - [ ] 22d. `homelab` repository: Ansible host playbook (hardening, ufw, Tailscale, pinned k3s,
+  - [x] 22d. `homelab` repository: Ansible host playbook (hardening, ufw, Tailscale, pinned k3s,
         kubelet log limits, log retention timer) (operator step)
   - [ ] 22e. Platform through Flux: SOPS/age, Traefik forwarded headers, cloudflared, Tailscale
         operator, CloudNativePG with B2 backups, kube-prometheus-stack, restic, namespace
