@@ -76,7 +76,8 @@ class FixedWindowRateLimiter:
             count += 1
         group[key] = (expires, count)  # an existing key keeps its place
         self._cap()
-        reset = max(1, math.ceil(expires - now))
+        # Round first: (now + 60) - now can be 60.0000000001 for large clock values.
+        reset = max(1, math.ceil(round(expires - now, 3)))
         return RateLimitDecision(policy, allowed, policy.quota - count, reset)
 
     def _expire(self, now: float) -> None:
