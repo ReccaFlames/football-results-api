@@ -22,6 +22,11 @@ def test_fixed_window_counts_per_client_and_resets() -> None:
     assert limiter.hit(POLICY, "a", 60).remaining == 1
 
 
+def test_new_window_reports_the_full_window_despite_float_error() -> None:
+    now = 8161.962517661547  # (now + 60) - now == 60.00000000000091
+    assert FixedWindowRateLimiter().hit(POLICY, "a", now).reset_seconds == 60
+
+
 def test_limiter_keeps_at_most_max_keys() -> None:
     limiter = FixedWindowRateLimiter(max_keys=2)
     for client in ["a", "b", "c"]:
