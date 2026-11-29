@@ -922,10 +922,15 @@ def parse_espn_current_season(payload: dict[str, object], competition: Competiti
 
 
 EMAIL_RE = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
+URL_SCHEME_RE = re.compile(r"\b[a-z][a-z0-9+.-]*://", re.IGNORECASE)
 
 
 def espn_request_headers(user_agent: str) -> dict[str, str]:
-    """ESPN rejects (403) User-Agents containing an email address; send it as `From` instead."""
+    """ESPN's CDN rejects (403) User-Agents containing an email address or a URL scheme.
+
+    The email goes in the `From` header instead; URLs keep their host and path without the scheme.
+    """
+    user_agent = URL_SCHEME_RE.sub("", user_agent)
     emails = EMAIL_RE.findall(user_agent)
     if not emails:
         return {"User-Agent": user_agent}
