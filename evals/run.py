@@ -31,6 +31,8 @@ RESULTS = ROOT / "evals/results"
 MODES = ("cli", "mcp")
 # Keep the agent on the tools under test: no file writes, memories, or direct HTTP.
 COMMON_DENY = ("write", "memory", "url", "shell(curl:*)", "shell(wget:*)")
+# Opt-in key for a private instance; your own FOOTBALL_RESULTS_API_KEY never reaches the agent.
+EVAL_KEY_ENV = "FOOTBALL_RESULTS_EVAL_API_KEY"
 
 
 @dataclass
@@ -119,10 +121,13 @@ def copilot_command(
     if mode == "cli":
         command += ["--allow-tool", "shell(football-results:*)"]
     else:
-        server = {"type": "http", "url": f"{args.base_url}/mcp", "tools": ["*"]}
+        if args.mcp_config_file:
+            mcp_config = f"@{args.mcp_config_file}"
+        else:
+            mcp_config = json.dumps(mcp_servers(args.base_url))
         command += [
             "--additional-mcp-config",
-            json.dumps({"mcpServers": {"football-results": server}}),
+            mcp_config,
             "--allow-tool",
             "football-results",
         ]
@@ -136,9 +141,28 @@ def copilot_command(
     return command
 
 
+def mcp_servers(base_url: str, api_key: str | None = None) -> dict:
+    server: dict = {"type": "http", "url": f"{base_url}/mcp", "tools": ["*"]}
+    if api_key:
+        server["headers"] = {"X-API-Key": api_key}
+    return {"mcpServers": {"football-results": server}}
+
+
+def write_mcp_config(base_url: str, api_key: str, directory: Path) -> Path:
+    """The MCP config with the key, in a 0600 file outside every agent's work directory."""
+    path = directory / "mcp-config.json"
+    descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(descriptor, "w") as file:
+        json.dump(mcp_servers(base_url, api_key), file)
+    return path
+
+
 def agent_env(args: argparse.Namespace) -> dict[str, str]:
-    env = {k: v for k, v in os.environ.items() if k != "FOOTBALL_RESULTS_API_KEY"}
+    hidden = {"FOOTBALL_RESULTS_API_KEY", EVAL_KEY_ENV}
+    env = {k: v for k, v in os.environ.items() if k not in hidden}
     env["FOOTBALL_RESULTS_URL"] = args.base_url
+    if args.api_key:
+        env["FOOTBALL_RESULTS_API_KEY"] = args.api_key
     # The workspace's `football-results` (uv sync installs it next to this interpreter).
     env["PATH"] = f"{Path(sys.executable).parent}{os.pathsep}{env.get('PATH', '')}"
     return env
@@ -229,8 +253,16 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--dry-run", action="store_true", help="print tasks and ground truth")
     args = parser.parse_args(argv)
     args.base_url = args.base_url.rstrip("/")
+    args.api_key = os.environ.get(EVAL_KEY_ENV) or None
+    args.mcp_config_file = None
+    headers = {"X-API-Key": args.api_key} if args.api_key else {}
 
-    with httpx.Client(base_url=args.base_url, timeout=30) as api:
+    with (
+        httpx.Client(base_url=args.base_url, headers=headers, timeout=30) as api,
+        tempfile.TemporaryDirectory(prefix="eval-config-") as config_dir,
+    ):
+        if args.api_key:
+            args.mcp_config_file = write_mcp_config(args.base_url, args.api_key, Path(config_dir))
         api.get("/health").raise_for_status()
         world = World(api)
         selected = [t for t in TASKS if not args.tasks or t.id in args.tasks]
