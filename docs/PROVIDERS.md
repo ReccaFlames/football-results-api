@@ -51,7 +51,12 @@ so those fields stay `null` without a paid plan. Corners and fouls come only fro
 `espn` reads `site.api.espn.com/apis/site/v2/sports/soccer/<league>/scoreboard` with one request
 per calendar year (`?dates=YYYY&limit=1000`) and keeps events whose `season.year` is the season's
 start year; a full page is treated as truncated and fails the scrape. ESPN has no matchweek, so
-`round` is `None` and `stage` is the competition name. Requests are throttled by
+for `league` competitions `derive_league_rounds` derives `round` from the kickoff order of a
+complete round-robin season (each team plays once per round; rearranged matches are placed in the
+only round both teams still have free) and sets `stage` to `Matchweek N`. A match whose round is
+ambiguous, every match of an incomplete season, and every cup match keep `round` `None` and the
+competition name as `stage`. A round played entirely out of order gets the number of its position.
+Requests are throttled by
 `providers.espn.min_request_interval_seconds` (default 2 s). ESPN answers `403` to User-Agents
 containing an email address, so the adapter sends the contact address in the `From` header instead.
 

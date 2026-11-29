@@ -1,8 +1,9 @@
 import asyncio
+import itertools
 import logging
 import re
 import time
-from collections import OrderedDict
+from collections import Counter, OrderedDict
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
@@ -732,7 +733,9 @@ def parse_espn_matches(
 ) -> list[ScrapedMatch]:
     """Map ESPN scoreboard responses (one per calendar year) to one season's fixtures.
 
-    ESPN has no matchweek, so ``round`` is ``None`` and ``stage`` is the competition name.
+    ESPN has no matchweek, so league rounds are derived from the schedule
+    (``derive_league_rounds``), with ``stage`` ``Matchweek N``; a match whose round cannot be
+    derived has ``round`` ``None`` and the competition name as ``stage``.
     """
     start_year, _ = season_years(source.season)
     matches: dict[str, ScrapedMatch] = {}
@@ -744,7 +747,83 @@ def parse_espn_matches(
             match = _parse_espn_event(event, competition, source, start_year)
             if match is not None and match.provider_match_id is not None:
                 matches[match.provider_match_id] = match
-    return sorted(matches.values(), key=lambda item: item.played_at)
+    ordered = sorted(matches.values(), key=lambda item: item.played_at)
+    if competition.format != "league":
+        return ordered
+    rounds = derive_league_rounds(ordered)
+    return [
+        match
+        if round_number is None
+        else match.model_copy(update={"round": round_number, "stage": f"Matchweek {round_number}"})
+        for match, round_number in zip(ordered, rounds, strict=True)
+    ]
+
+
+# Kickoffs of one league round lie at most about a day apart (Friday evening to Monday evening).
+ROUND_CLUSTER_GAP = timedelta(hours=36)
+
+
+def derive_league_rounds(matches: list[ScrapedMatch]) -> list[int | None]:
+    """Derive each match's round of a complete round-robin season from kickoff order alone.
+
+    Seeds are matches that are both teams' n-th match and lie in round n's main kickoff cluster,
+    which must hold most of the round. The other matches get the only round in which neither
+    team has a match yet; a match with several candidate rounds stays ``None`` rather than
+    guessed. A round played entirely out of order gets the number of its position.
+    """
+    unknown: list[int | None] = [None] * len(matches)
+    teams = Counter(team for match in matches for team in (match.home_team, match.away_team))
+    per_team = set(teams.values())
+    if len(teams) < 4 or len(teams) % 2 or len(per_team) != 1:
+        return unknown
+    round_count, per_round = per_team.pop(), len(teams) // 2
+    if len(matches) != round_count * per_round:
+        return unknown
+    order = sorted(range(len(matches)), key=lambda index: matches[index].played_at)
+    played: Counter[str] = Counter()
+    candidates: dict[int, list[int]] = {}
+    for index in order:
+        match = matches[index]
+        played[match.home_team] += 1
+        played[match.away_team] += 1
+        if played[match.home_team] == played[match.away_team]:
+            candidates.setdefault(played[match.home_team], []).append(index)
+    rounds: dict[int, int] = {}
+    busy: dict[str, set[int]] = {team: set() for team in teams}
+
+    def assign(index: int, round_number: int) -> None:
+        rounds[index] = round_number
+        busy[matches[index].home_team].add(round_number)
+        busy[matches[index].away_team].add(round_number)
+
+    for round_number, indexes in candidates.items():
+        clusters = [[indexes[0]]]
+        for previous, current in itertools.pairwise(indexes):
+            gap = matches[current].played_at - matches[previous].played_at
+            if gap > ROUND_CLUSTER_GAP:
+                clusters.append([])
+            clusters[-1].append(current)
+        main = max(clusters, key=len)
+        if 2 * len(main) > per_round:
+            for index in main:
+                assign(index, round_number)
+    progress = True
+    while progress:
+        progress = False
+        for index in order:
+            if index in rounds:
+                continue
+            match = matches[index]
+            free = [
+                round_number
+                for round_number in range(1, round_count + 1)
+                if round_number not in busy[match.home_team]
+                and round_number not in busy[match.away_team]
+            ]
+            if len(free) == 1:
+                assign(index, free[0])
+                progress = True
+    return [rounds.get(index) for index in range(len(matches))]
 
 
 def _parse_espn_event(

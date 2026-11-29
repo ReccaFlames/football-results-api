@@ -96,7 +96,9 @@ competition uses `openligadb` as its primary or fallback provider
   all sources of one competition must share the same `<CODE>`.
 - ESPN sources must use
   `https://site.api.espn.com/apis/site/v2/sports/soccer/<league>/scoreboard?season=<start year>`.
-  ESPN publishes no matchweek, so ESPN matches have `round: null` unless a round was already stored
+  ESPN publishes no matchweek, so league rounds (`stage` `Matchweek N`) are derived from the
+  fixture order of the whole season; a match whose round is ambiguous (for example some
+  rearranged matches) has `round: null` unless a round was already stored
   for the same match by an earlier provider. The ESPN endpoint is public but undocumented and
   unofficial; it can change without notice, and its terms of use apply to how you use the data.
 - TheSportsDB is a windowed source: it serves only as a fallback and fetches only the days around

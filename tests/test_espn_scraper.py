@@ -1,3 +1,5 @@
+from datetime import date, timedelta
+
 import pytest
 
 from app.competitions import source_from_url
@@ -154,6 +156,66 @@ def test_live_match_stays_scheduled() -> None:
 
     assert parsed.status == "scheduled"
     assert parsed.home_score is None
+
+
+def fixture(event_id: str, date: str, home: str, away: str) -> dict[str, object]:
+    return {
+        "id": event_id,
+        "date": f"{date}T14:00Z",
+        "season": {"year": 2026},
+        "status": {"type": {"name": "STATUS_SCHEDULED", "completed": False}},
+        "competitions": [
+            {
+                "competitors": [
+                    {"homeAway": "home", "team": {"id": home, "displayName": home}},
+                    {"homeAway": "away", "team": {"id": away, "displayName": away}},
+                ]
+            }
+        ],
+    }
+
+
+def round_robin(teams: str) -> list[tuple[int, date, str, str]]:
+    """A double round-robin by the circle method, one matchweek per Saturday."""
+    rotation, first_half = list(teams), []
+    for _ in range(len(teams) - 1):
+        first_half.append(list(zip(rotation[: len(teams) // 2], reversed(rotation), strict=False)))
+        rotation.insert(1, rotation.pop())
+    pairings = first_half + [[(away, home) for home, away in pairs] for pairs in first_half]
+    return [
+        (number, date(2026, 8, 22) + timedelta(weeks=number - 1), home, away)
+        for number, pairs in enumerate(pairings, start=1)
+        for home, away in pairs
+    ]
+
+
+def parse_schedule(schedule: list[tuple[int, date, str, str]]) -> list[ScrapedMatch]:
+    return parse(
+        *(
+            fixture(str(index), kickoff.isoformat(), home, away)
+            for index, (_, kickoff, home, away) in enumerate(schedule)
+        )
+    )
+
+
+def test_league_rounds_are_derived_from_the_schedule() -> None:
+    schedule = round_robin("ABCDEFGHIJKLMNOPQRST")
+    # A matchweek 2 match rearranged to the Wednesday after matchweek 4 shifts both teams'
+    # match counts for two matchweeks.
+    number, kickoff, home, away = schedule[10]
+    schedule[10] = (number, kickoff + timedelta(days=18), home, away)
+
+    parsed = parse_schedule(schedule)
+
+    rounds = {(match.home_team, match.away_team): match.round for match in parsed}
+    assert rounds == {(home, away): number for number, _, home, away in schedule}
+    assert {match.stage for match in parsed if match.round == 2} == {"Matchweek 2"}
+
+
+def test_rounds_stay_unknown_without_a_complete_round_robin() -> None:
+    parsed = parse_schedule(round_robin("ABCDEFGHIJKLMNOPQRST")[:-1])
+
+    assert {(match.round, match.stage) for match in parsed} == {(None, "Premier League")}
 
 
 def test_events_of_other_seasons_are_ignored() -> None:

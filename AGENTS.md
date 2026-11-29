@@ -251,7 +251,9 @@ CI (`.github/workflows/ci.yml`) runs all of these on every push and pull request
   needs `FOOTBALL_RESULTS_FOOTBALL_DATA_API_TOKEN`; its free plan omits goal and booking events.
   Never commit tokens or `.env`.
 - ESPN (`espn`, Premier League primary source, ADR 0001) is throttled
-  (`FOOTBALL_RESULTS_ESPN_MIN_REQUEST_INTERVAL_SECONDS`, default 2s) and has no rounds. Provider
+  (`FOOTBALL_RESULTS_ESPN_MIN_REQUEST_INTERVAL_SECONDS`, default 2s) and has no rounds: league
+  rounds are derived from the season's kickoff order (`derive_league_rounds`), `None` when
+  ambiguous rather than guessed. Provider
   team names are mapped to stored names by per-competition `team_aliases`.
 - OpenLigaDB (`openligadb`, 3. Liga primary source, ADR 0004) is key-free, throttled
   (`FOOTBALL_RESULTS_OPENLIGADB_MIN_REQUEST_INTERVAL_SECONDS`, default 2s), and has no postponed
