@@ -260,3 +260,8 @@ def test_contact_email_moves_from_user_agent_to_from_header() -> None:
         "From": "ops+pl@example.co.uk",
     }
     assert espn_request_headers("App/1.0") == {"User-Agent": "App/1.0"}
+    assert espn_request_headers("App (+https://example.com/about; contact: ops@example.com)") == {
+        "User-Agent": "App (+example.com/about; contact: see From header)",
+        "From": "ops@example.com",
+    }
+    assert espn_request_headers("App (+HTTP://example.com)") == {"User-Agent": "App (+example.com)"}
