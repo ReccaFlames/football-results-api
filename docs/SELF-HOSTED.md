@@ -167,11 +167,13 @@ Each phase ends in a state you can check. Roadmap item 22 tracks them as sub-tas
 
 ### 3. The app (both repositories)
 
-1. In `homelab`, `apps/football/`: the namespace from the template, a Flux `GitRepository` for
-   this repository (branch `main`, path `deploy/k8s`), an overlay with the hostname, Flux
-   `ImageRepository`, `ImagePolicy` (`^main-(?P<n>[0-9]+)-[0-9a-f]+$`, numeric on `n`), and
-   `ImageUpdateAutomation`, and SOPS secrets: football-data.org token, TheSportsDB key, Telegram
-   bot token and chat ID, Prometheus admin key.
+1. In `homelab`, two Flux `Kustomization`s (see [What the overlay provides](#what-the-overlay-provides)):
+   `apps/football/` (the namespace from the template with a larger memory quota, the instance
+   ConfigMap, and SOPS secrets: Telegram bot token and chat ID, optionally the football-data.org
+   token and TheSportsDB key, later the Prometheus admin key), and the app itself from a Flux
+   `GitRepository` for this repository (branch `main`, path `deploy/k8s`) with the hostname
+   patch. Flux `ImageRepository` and `ImagePolicy` (`^main-(?P<n>[0-9]+)-[0-9a-f]+$`, numeric on
+   `n`) per image, and an `ImageUpdateAutomation` that commits new tags to `homelab` `main`.
 2. Settings that differ from the Compose `.env` in [PRIVATE.md](PRIVATE.md#1-settings):
    - `FOOTBALL_RESULTS_DATABASE_URL` built from the CloudNativePG app secret
      (`postgresql+psycopg_async://$(DB_USER):$(DB_PASSWORD)@football-db-rw:5432/football`; check
@@ -185,7 +187,10 @@ Each phase ends in a state you can check. Roadmap item 22 tracks them as sub-tas
    - `FOOTBALL_RESULTS_USER_AGENT` and `FOOTBALL_RESULTS_OPERATOR_CONTACT`.
 3. First start: a private instance refuses to start without the keys file. Let the `toolbox`
    create it first (phase 4, admin key for Prometheus); `api` crash-loops until then, which is
-   expected once.
+   expected once. Issue the Prometheus key straight into its SOPS file (`issue ... 2>/dev/null`
+   prints only the key), so it never lands in the shell history or the clipboard. The app
+   `Kustomization` waits for health only after this first start; on a rebuilt cluster, apply it
+   without `wait` until the keys file exists.
 4. Check from the Mac:
    `kubectl -n football exec deploy/toolbox -- python -m app.config check`; then from outside the
    home network: the landing page with the form, `401` without a key, `/health` with
@@ -256,16 +261,19 @@ issued again. The age key lives in the password manager, so the `homelab` secret
 
 ### What the overlay provides
 
-The `homelab` overlay (a Flux `Kustomization` on this repository, path `./deploy/k8s`) sets the
-namespace and adds:
+The `homelab` overlay is two Flux `Kustomization`s: `football-namespace` (`apps/football/` in
+`homelab`: namespace, ConfigMap, Secrets) and `football` (this repository, path `./deploy/k8s`,
+`targetNamespace: football`, depends on the first, CloudNativePG, and monitoring). Together they
+add:
 
 | Object | Contents |
 | --- | --- |
 | ConfigMap `football-results-instance` | `FOOTBALL_RESULTS_PUBLIC_BASE_URL=https://football.<domain>`, `FOOTBALL_RESULTS_OPERATOR_CONTACT`, `FOOTBALL_RESULTS_USER_AGENT` |
-| Secret `football-results-secrets` (SOPS) | `FOOTBALL_RESULTS_FOOTBALL_DATA_API_TOKEN`, `FOOTBALL_RESULTS_THESPORTSDB_API_KEY`, `FOOTBALL_RESULTS_TELEGRAM_BOT_TOKEN`, `FOOTBALL_RESULTS_TELEGRAM_CHAT_ID` (may be empty, but must exist) |
+| Secret `football-results-secrets` (SOPS) | must exist; any of `FOOTBALL_RESULTS_TELEGRAM_BOT_TOKEN` and `FOOTBALL_RESULTS_TELEGRAM_CHAT_ID` (both or neither), `FOOTBALL_RESULTS_FOOTBALL_DATA_API_TOKEN`, `FOOTBALL_RESULTS_THESPORTSDB_API_KEY`. Leave out keys you don't have: an empty TheSportsDB key overrides the free default |
+| ResourceQuota patch | the template's `quota` raised to `requests.memory` 2 Gi, `limits.memory` 3 Gi (the base requests ~1 Gi of memory with ~1.7 Gi of limits, more than the template allows) |
 | Secret `prometheus-api-key` (SOPS) | key `token`: the admin key issued in the toolbox |
 | Patches | the host `football.example.invalid` in both Ingresses (`/spec/rules/0/host`) |
-| `images` | both images, with the tag Flux image automation picks |
+| `images` | both images, with the tag Flux image automation picks (`$imagepolicy` setter comments) |
 
 The placeholder host matches nothing, so an overlay without the host patch serves nothing rather
 than catching another experiment's traffic. Pods stay in `CreateContainerConfigError` until the
