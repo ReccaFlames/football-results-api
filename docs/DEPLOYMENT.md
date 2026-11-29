@@ -18,10 +18,11 @@ both.
 The guides deploy with `git clone https://github.com/ReccaFlames/football-results-api.git`, and
 CI (`.github/workflows/ci.yml`) runs only on GitHub.
 
-- [ ] Create the repository (step 1 of `scripts/publish-wizard.sh`, or
+- [x] Create the repository (step 1 of `scripts/publish-wizard.sh`, or
       `gh repo create ReccaFlames/football-results-api --source . --push`) with the right account.
-- [ ] Push `main` and confirm the first CI run is green.
-- [ ] If the repository stays private, clone on the server over SSH with a read-only deploy key.
+- [x] Push `main` and confirm the first CI run is green.
+- [x] If the repository stays private, clone on the server over SSH with a read-only deploy key.
+      Not needed: the repository is public (roadmap 22a).
 
 ### 2. Choose the instance type
 

@@ -220,7 +220,9 @@ issued again. The age key lives in the password manager, so the `homelab` secret
 
 1. UptimeRobot (free) on `https://football.<domain>/health`, alerting unless the body contains
    `"scheduler":"ok"`; this also catches power and internet outages, which Grafana cannot report.
-2. Run the agent evals in `evals/` once against the instance (by hand, never in CI).
+2. Run the agent evals in `evals/` once against the instance (by hand, never in CI), with a
+   short-lived client key in `FOOTBALL_RESULTS_EVAL_API_KEY` (evals/README.md, "A private
+   instance"); revoke it afterwards.
 3. Import past seasons with the admin refresh job if wanted (DEMO.md, "Importing a past season",
    with an admin key from the toolbox).
 
