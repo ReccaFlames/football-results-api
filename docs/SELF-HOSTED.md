@@ -15,7 +15,7 @@ container images go to GHCR, because the cluster pulls them from there.
 | --- | --- |
 | Instance | One private instance (`FOOTBALL_RESULTS_ANONYMOUS_ACCESS=false`), full `config/competitions.yaml`. No demo instance for now |
 | Hardware | Home PC: Intel Celeron (amd64), 8 GB RAM, 128 GB disk, behind the home router |
-| OS | Ubuntu Server 24.04 LTS, headless, no full-disk encryption; unattended-upgrades, `ufw` deny inbound |
+| OS | Ubuntu Server 26.04 LTS, headless, no full-disk encryption; unattended-upgrades, `ufw` deny inbound |
 | Cluster | k3s, single node, pinned version; bundled Traefik, CoreDNS, local-path storage, network policies |
 | Host setup | Ansible playbook in the private `homelab` repository, run from the Mac |
 | Admin access | Tailscale only: SSH and the kube API on the host's tailnet address; admin UIs through the Tailscale Kubernetes operator |
@@ -24,8 +24,8 @@ container images go to GHCR, because the cluster pulls them from there.
 | Delivery | Public GitHub repository; CI builds `api` and `web` images to public GHCR on every green push to `main`; Flux (GitOps) pulls them |
 | Manifests | This repository: Kustomize base in `deploy/k8s/` (no secrets). `homelab` repository: cluster, platform, per-app overlays, secrets |
 | Secrets | SOPS with age in the `homelab` repository; the age key only on the server and in the operator's password manager |
-| Database | CloudNativePG operator; base backups and WAL archive to Backblaze B2 (Barman Cloud plugin) |
-| Other backups | restic to B2 for the keys-file volume |
+| Database | CloudNativePG operator, one instance |
+| Backups | Deferred (decided 2026-11-29): this is a test instance and the operator accepts data loss. No Barman Cloud plugin, object store, or restic for now; see [Later](#later) |
 | Monitoring | kube-prometheus-stack without Alertmanager; the repository's Grafana dashboard and alert rules (Telegram); external uptime check |
 | Isolation | Per experiment: namespace, default-deny NetworkPolicy, Pod Security `restricted`, ResourceQuota and LimitRange |
 | Environments | Production only. Compose on the Mac stays the development and integration-test setup |
@@ -40,7 +40,7 @@ container images go to GHCR, because the cluster pulls them from there.
              Cloudflare edge (TLS, DNS)                      Mac: ssh, kubectl, flux,
                        │ tunnel (outbound only)               Grafana in the browser
 ┌──────────────────────┼───────────────────── home server ────────────┼──────────────────┐
-│ Ubuntu 24.04 · ufw (deny inbound) · tailscaled · k3s                │                  │
+│ Ubuntu 26.04 · ufw (deny inbound) · tailscaled · k3s                │                  │
 │                      ▼                                              ▼                  │
 │  cloudflared ──▶ Traefik (kube-system) ──┬─▶ web  ──▶ api    Tailscale operator ─▶ Grafana
 │   (ns cloudflared)                       └─▶ api                                       │
@@ -48,7 +48,7 @@ container images go to GHCR, because the cluster pulls them from there.
 │  ns football: api · scheduler · web · toolbox · CNPG cluster `football-db` · PVC keys │
 │  ns flux-system · cnpg-system · monitoring · tailscale · (later: one ns per experiment) │
 └────────────────────────────────────────────────────────────────────────────────────────┘
-         CNPG WAL + base backups, restic snapshots ──▶ Backblaze B2 (encrypted)
+                         No off-site backups for now (deferred)
 ```
 
 ### Routes
@@ -121,7 +121,7 @@ Each phase ends in a state you can check. Roadmap item 22 tracks them as sub-tas
 
 ### 1. Host (the `homelab` repository, Ansible)
 
-1. Install Ubuntu Server 24.04 LTS with OpenSSH, a non-root admin user, and your Mac's SSH key.
+1. Install Ubuntu Server 26.04 LTS with OpenSSH, a non-root admin user, and your Mac's SSH key.
    Reserve the server's address in the router (DHCP lease).
 2. Ansible playbook, first run over the LAN, later runs over the tailnet:
    - `unattended-upgrades` with automatic reboots in a night window; `needrestart`.
@@ -135,6 +135,11 @@ Each phase ends in a state you can check. Roadmap item 22 tracks them as sub-tas
      `container-log-max-files=3`.
    - The log retention timer ([Logs and privacy](#logs-and-privacy)).
    - Directory for the age key (`/root/.config/sops/age/keys.txt`, mode 600), filled by hand.
+   - Ubuntu 26.04 workaround: `sysctl kernel.apparmor_restrict_unprivileged_unconfined=0`.
+     Without it, containers run as `cri-containerd.apparmor.d//&unconfined`, processes in a pod
+     cannot signal each other, and PostgreSQL stays in recovery. Remove it once k3s ships
+     containerd 2.3.8 or later (k3s-io/k3s#13625, containerd/containerd#14590); the `homelab`
+     README says how.
 3. Copy the kubeconfig to the Mac with the server URL set to the tailnet name. Check:
    `kubectl get nodes` from the Mac with Tailscale on, and that it fails with Tailscale off.
 
@@ -149,12 +154,11 @@ Each phase ends in a state you can check. Roadmap item 22 tracks them as sub-tas
      `football.<domain>` → `http://traefik.kube-system.svc.cluster.local:80`, Always Use HTTPS.
    - Tailscale Kubernetes operator (OAuth client in SOPS); Grafana exposed as a tailnet device
      with HTTPS.
-   - CloudNativePG operator and the Barman Cloud plugin; B2 bucket and application key (SOPS).
+   - CloudNativePG operator (no backup plugin while backups are deferred).
    - kube-prometheus-stack: Alertmanager off, Grafana with the sidecar loading dashboards and
      alert rules from labelled ConfigMaps, admin password in SOPS. The Telegram contact point is
      a provisioning file stored as a Secret (written as text, never interpolated, because Grafana
      turns numeric-looking values into numbers).
-   - restic backup CronJob template (B2 repository and password in SOPS).
 3. A namespace template for experiments: `Namespace` with Pod Security `restricted` labels,
    default-deny `NetworkPolicy` (ingress and egress) plus DNS egress, `ResourceQuota`,
    `LimitRange`.
@@ -167,7 +171,7 @@ Each phase ends in a state you can check. Roadmap item 22 tracks them as sub-tas
    this repository (branch `main`, path `deploy/k8s`), an overlay with the hostname, Flux
    `ImageRepository`, `ImagePolicy` (`^main-(?P<n>[0-9]+)-[0-9a-f]+$`, numeric on `n`), and
    `ImageUpdateAutomation`, and SOPS secrets: football-data.org token, TheSportsDB key, Telegram
-   bot token and chat ID, Prometheus admin key, B2 credentials.
+   bot token and chat ID, Prometheus admin key.
 2. Settings that differ from the Compose `.env` in [PRIVATE.md](PRIVATE.md#1-settings):
    - `FOOTBALL_RESULTS_DATABASE_URL` built from the CloudNativePG app secret
      (`postgresql+psycopg_async://$(DB_USER):$(DB_PASSWORD)@football-db-rw:5432/football`; check
@@ -203,19 +207,16 @@ sees the new inode on the shared volume. Both pods mount the same `ReadWriteOnce
 which works because there is one node. The commands that apply in [PRIVATE.md](PRIVATE.md) sections 3–5
 are the same; only the prefix differs.
 
-### 5. Backups, monitoring, go-live
+### 5. Monitoring, go-live
 
-1. CloudNativePG `ScheduledBackup` daily, WAL archiving continuous, retention 30 days in B2.
-2. restic CronJob daily for the keys volume, with `forget --keep-daily 14 --keep-weekly 8`.
-   The age key and the B2 credentials also live in the password manager: without them the backups
-   cannot be read.
-3. Restore test, once, before relying on it: a scratch namespace with a CloudNativePG cluster
-   bootstrapped from the B2 backup, and `restic restore` of the keys file; compare row counts and
-   the keys file.
-4. UptimeRobot (free) on `https://football.<domain>/health`, alerting unless the body contains
+Backups are deferred, so a lost disk loses the database and the keys file. Recovery is a
+rebuild: the scheduler refills current seasons, past seasons are imported again, and keys are
+issued again. The age key lives in the password manager, so the `homelab` secrets survive.
+
+1. UptimeRobot (free) on `https://football.<domain>/health`, alerting unless the body contains
    `"scheduler":"ok"`; this also catches power and internet outages, which Grafana cannot report.
-5. Run the agent evals in `evals/` once against the instance (by hand, never in CI).
-6. Import past seasons with the admin refresh job if wanted (DEMO.md, "Importing a past season",
+2. Run the agent evals in `evals/` once against the instance (by hand, never in CI).
+3. Import past seasons with the admin refresh job if wanted (DEMO.md, "Importing a past season",
    with an admin key from the toolbox).
 
 ## The app base
@@ -235,13 +236,13 @@ are the same; only the prefix differs.
   `web`; `web` at router priority 100 for `/`, `/request-access`, `/static/`, `/favicon.ico`, `api`
   at priority 1 for everything else); a `PersistentVolumeClaim` `api-keys` (100 Mi).
 - CloudNativePG `Cluster` `football-db` (one instance, PostgreSQL 17 minimal image, database and
-  owner `football`, 10 Gi); backup settings come from the overlay. The database URL is built in
+  owner `football`, 10 Gi), without backups for now. The database URL is built in
   each pod from the generated `football-db-app` Secret.
 - `NetworkPolicy`s: default deny in both directions plus DNS; `api` from Traefik, `web`, and
   Prometheus; `web` from Traefik; the database from `api`, `scheduler`, `toolbox`, and the
   CloudNativePG operator; egress to the database and (for `api` and `scheduler`) public addresses
   on 80 and 443 (90minut.pl is plain HTTP); the database to the Kubernetes API (the `kubernetes`
-  Service on 443, the node on 6443) and to public addresses on 443 (B2).
+  Service on 443, the node on 6443), and no public egress for the database.
 - `ServiceMonitor` `api` for `/metrics` with the admin key as a bearer token; it sets
   `job="football-results-api"`, which the dashboard and alert rules select on.
 - Grafana dashboard and alert rules (with the notification policy) as ConfigMaps labelled
@@ -263,7 +264,7 @@ namespace and adds:
 | ConfigMap `football-results-instance` | `FOOTBALL_RESULTS_PUBLIC_BASE_URL=https://football.<domain>`, `FOOTBALL_RESULTS_OPERATOR_CONTACT`, `FOOTBALL_RESULTS_USER_AGENT` |
 | Secret `football-results-secrets` (SOPS) | `FOOTBALL_RESULTS_FOOTBALL_DATA_API_TOKEN`, `FOOTBALL_RESULTS_THESPORTSDB_API_KEY`, `FOOTBALL_RESULTS_TELEGRAM_BOT_TOKEN`, `FOOTBALL_RESULTS_TELEGRAM_CHAT_ID` (may be empty, but must exist) |
 | Secret `prometheus-api-key` (SOPS) | key `token`: the admin key issued in the toolbox |
-| Patches | the host `football.example.invalid` in both Ingresses (`/spec/rules/0/host`); the CloudNativePG backup (Barman Cloud plugin) on `football-db` |
+| Patches | the host `football.example.invalid` in both Ingresses (`/spec/rules/0/host`) |
 | `images` | both images, with the tag Flux image automation picks |
 
 The placeholder host matches nothing, so an overlay without the host patch serves nothing rather
@@ -306,6 +307,10 @@ Kubelet rotates container logs by size, not age, so:
 
 ## Later
 
+- Backups, once the instance holds data worth keeping: CloudNativePG base backups and WAL
+  archive to an object store (Barman Cloud plugin; the overlay patches `football-db` and adds
+  its egress on 443), a daily copy of the keys volume (restic), credentials in SOPS and the
+  password manager, and one restore test into a scratch namespace before relying on them.
 - Built-in sign-in for claude.ai and ChatGPT (roadmap item 20g,
   [PRIVATE.md](PRIVATE.md#8-chat-clients-claudeai-chatgpt)): set `FOOTBALL_RESULTS_OAUTH_BUILTIN`
   once the tunnel serves the public https URL. The clients call `/mcp`, `/oauth/*`, and

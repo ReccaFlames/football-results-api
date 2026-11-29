@@ -109,7 +109,7 @@ How to use this list:
   reflects the change.
 - If scope changes, edit this list in the same PR.
 
-**Next up: item 22 (home server deployment), from 22e.** Plan in
+**Next up: item 22 (home server deployment), from 22f (app overlay and first deploy).** Plan in
 [SELF-HOSTED.md](SELF-HOSTED.md), decided 2026-11-27 ([ADR 0011](adr/0011-home-server-runs-single-node-k3s-with-flux.md)).
 Item 15 (MCP Registry) waits: its only open sub-task is published by hand from the release tag
 after the first deployment. Item 20 (built-in OAuth for chat clients) was taken ahead of 22 on
@@ -605,10 +605,11 @@ the maintainer runs `scripts/publish-wizard.sh`.
         README and AGENTS.md
   - [x] 22d. `homelab` repository: Ansible host playbook (hardening, ufw, Tailscale, pinned k3s,
         kubelet log limits, log retention timer) (operator step)
-  - [ ] 22e. Platform through Flux: SOPS/age, Traefik forwarded headers, cloudflared, Tailscale
-        operator, CloudNativePG with B2 backups, kube-prometheus-stack, restic, namespace
-        template (operator step)
+  - [x] 22e. Platform through Flux: SOPS/age, Traefik forwarded headers, cloudflared, Tailscale
+        operator, CloudNativePG operator (backups deferred: test instance, data loss accepted),
+        kube-prometheus-stack, namespace template; Ubuntu 26.04 AppArmor workaround in the
+        host playbook (operator step)
   - [ ] 22f. App overlay and first deploy: secrets, image automation, keys file via `toolbox`,
         external checks including the forwarded-address check (operator step)
-  - [ ] 22g. Go-live: restore test, UptimeRobot, evals once by hand; tick DEPLOYMENT.md's
+  - [ ] 22g. Go-live: UptimeRobot, evals once by hand; tick DEPLOYMENT.md's
         GitHub blocker

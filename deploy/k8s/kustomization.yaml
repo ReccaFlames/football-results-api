@@ -4,7 +4,7 @@
 #     FOOTBALL_RESULTS_OPERATOR_CONTACT, FOOTBALL_RESULTS_USER_AGENT
 #   - Secret football-results-secrets: provider tokens and Telegram (FOOTBALL_RESULTS_* names)
 #   - Secret prometheus-api-key (key `token`): an admin key for the ServiceMonitor
-#   - the hostname in both Ingresses, the image tags, and the database backup settings.
+#   - the hostname in both Ingresses and the image tags.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 
