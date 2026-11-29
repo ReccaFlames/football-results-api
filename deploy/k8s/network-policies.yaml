@@ -207,19 +207,8 @@ spec:
         - protocol: TCP
           port: 5432
   egress:
-    # Backups to B2 over HTTPS; not the home network.
-    - to:
-        - ipBlock:
-            cidr: 0.0.0.0/0
-            except:
-              - 10.0.0.0/8
-              - 100.64.0.0/10
-              - 169.254.0.0/16
-              - 172.16.0.0/12
-              - 192.168.0.0/16
-      ports:
-        - protocol: TCP
-          port: 443
+    # No public egress: backups are deferred (docs/SELF-HOSTED.md). An overlay that adds them
+    # also adds egress to the object store on 443.
     # The instance manager talks to the Kubernetes API: the kubernetes Service (k3s default
     # 10.43.0.1:443) and, after DNAT, the node's address on 6443, which the base cannot know.
     - to:

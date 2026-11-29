@@ -1,6 +1,6 @@
 # PostgreSQL through the CloudNativePG operator. The operator creates the Secret
-# football-db-app (username, password) and the Service football-db-rw. Backups (Barman Cloud
-# plugin to B2) come from the overlay.
+# football-db-app (username, password) and the Service football-db-rw. No backups for now
+# (deferred, docs/SELF-HOSTED.md); an overlay can add them later.
 apiVersion: postgresql.cnpg.io/v1
 kind: Cluster
 metadata:
