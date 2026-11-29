@@ -20,7 +20,8 @@ removed from the file are disabled, not deleted.
 
 football-data.org accepts any competition code (`PL`, `BL1`, `SA`, `PD`, `CL`, `BSA`, ...) and ESPN
 any league (`eng.1`, `ger.1`, ...); all seasons of one competition must use the same code or
-league. ESPN has corners, fouls, cards, and goal events without a token but no rounds;
+league. ESPN has corners, fouls, cards, and goal events without a token but no rounds (league
+rounds are derived from the fixture order, see `docs/PROVIDERS.md`);
 football-data.org's free plan has rounds but no cards or goal events. When a provider's team names
 differ from names already stored, add `team_aliases` (provider name → stored name). If the source is neither provider, use the
 `add-data-provider` skill. The provider contract is in `docs/PROVIDERS.md`.

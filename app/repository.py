@@ -1041,7 +1041,7 @@ class PostgresResultRepository:
                     if candidate is not None and candidate.id not in retained_ids:
                         existing = candidate
                 if match.round is None and existing is not None and existing.round is not None:
-                    # Providers without rounds (ESPN) keep the round a previous source stored.
+                    # A provider without the round (ESPN, when ambiguous) keeps the stored one.
                     match = match.model_copy(
                         update={"round": existing.round, "stage": existing.stage}
                     )
