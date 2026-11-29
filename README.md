@@ -464,6 +464,8 @@ go through Alembic.
 | POST | `/api/v1/admin/access-requests/{access_request_id}/reject` | `reject_access_request` | Reject a pending access request; returns it with status `rejected` (unknown ID: `404 unknown-access-request`; already decided: `409 access-request-decided`; admin `X-API-Key` required) |
 
 Interactive documentation is available at `/docs`; the OpenAPI document is at `/openapi.json`.
+After **Authorize** with an API key, Swagger UI sends `X-API-Key` on every operation (the spec
+declares the key optional, or required on a private instance, except for its public operations).
 Agents should start at `/llms.txt` (see [Agent documentation](#agent-documentation)).
 
 ### Agent documentation

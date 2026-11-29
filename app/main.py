@@ -124,7 +124,7 @@ logger = logging.getLogger(__name__)
 SCHEDULER_WORKERS_SHOWN = 10
 store = PostgresResultRepository(session_factory)
 rate_limiter = FixedWindowRateLimiter()
-api_key_header = APIKeyHeader(name="X-API-Key", auto_error=False)
+api_key_header = APIKeyHeader(name="X-API-Key", scheme_name=docs.API_KEY_SCHEME, auto_error=False)
 METRICS_PATH = "/metrics"
 
 
@@ -320,7 +320,7 @@ app = FastAPI(
     lifespan=lifespan,
 )
 install_problem_handlers(app)
-docs.install_openapi(app)
+docs.install_openapi(app, key_required=lambda: not settings.anonymous_access)
 # The MCP server is a plain Starlette route, so it stays out of the OpenAPI spec.
 mcp_endpoint = McpEndpoint(
     create_server(app), settings, _identity, _subject_identity, _builtin_token_identity

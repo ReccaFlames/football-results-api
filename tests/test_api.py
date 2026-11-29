@@ -14,6 +14,7 @@ from pydantic import SecretStr
 
 import app.main as main_module
 from app import access, notify, observability
+from app.agent_docs import operations_from_openapi
 from app.competitions import competition_summary, source_from_url
 from app.config import load_config
 from app.main import app
@@ -908,6 +909,31 @@ def test_every_operation_has_a_unique_snake_case_operation_id_and_tag() -> None:
             assert operation["operationId"] in operation_ids
             assert operation["summary"] and operation["description"]
             assert len(operation["tags"]) == 1 and operation["tags"][0] in declared_tags
+
+
+def test_openapi_security_lets_swagger_ui_send_the_key_to_every_operation(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    optional = [{}, {"APIKeyHeader": []}]
+    required = [{"APIKeyHeader": []}]
+
+    def security(schema: dict, path: str, method: str = "get") -> object:
+        return schema["paths"][path][method].get("security")
+
+    public = app.openapi()
+    assert public["security"] == optional
+    assert security(public, "/api/v1/matches") is None
+    assert security(public, "/api/v1/results/refresh", "post") == required
+
+    monkeypatch.setattr(main_module.settings, "anonymous_access", False)
+    private = app.openapi()
+    assert private["security"] == required
+    assert security(private, "/api/v1/matches") is None
+    assert security(private, "/api/v1/competitions") == optional
+    assert security(private, "/api/v1/results/refresh", "post") == required
+    operations = {item.operation_id: item for item in operations_from_openapi(private)}
+    assert not operations["list_competitions"].requires_api_key
+    assert operations["request_refresh"].requires_api_key
 
 
 def test_openapi_documents_response_schemas_and_error_examples() -> None:

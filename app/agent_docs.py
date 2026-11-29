@@ -417,12 +417,17 @@ def operations_from_openapi(spec: Mapping[str, Any]) -> tuple[Operation, ...]:
                     summary=operation.get("summary", ""),
                     description=operation.get("description", ""),
                     deprecated=bool(operation.get("deprecated")),
-                    requires_api_key=bool(operation.get("security")),
+                    requires_api_key=_requires_api_key(operation.get("security")),
                     parameters=tuple(parameters),
                     problem_types=_problem_types(operation.get("responses", {})),
                 )
             )
     return tuple(operations)
+
+
+def _requires_api_key(security: list[Mapping[str, Any]] | None) -> bool:
+    """An operation's own security marks an admin key; `{}` among the options means optional."""
+    return bool(security) and {} not in security
 
 
 def _parameter(value: Mapping[str, Any]) -> Parameter:
