@@ -46,7 +46,24 @@ POSTGRES_PASSWORD=unused docker compose -p football-evals -f compose.yaml -f com
 
 Options: `--base-url` (another instance, such as the public demo; mind its read quota and use
 `--jobs 1`), `--model`, `--max-ai-credits` (per run), `--jobs` (parallel runs, default 2),
-`--timeout`. Each run gets an empty working directory: in `cli` mode it holds only the consumer
+`--timeout`. Your own `FOOTBALL_RESULTS_API_KEY` never reaches the agent.
+
+### A private instance
+
+A private instance needs a key for every read except `/health` and the competition list. Issue a
+short-lived client key for the run, pass it in `FOOTBALL_RESULTS_EVAL_API_KEY` (not an option, so
+it stays out of the process list and shell history), and revoke it afterwards:
+
+~~~bash
+read -rs FOOTBALL_RESULTS_EVAL_API_KEY && export FOOTBALL_RESULTS_EVAL_API_KEY   # paste the key
+uv run python evals/run.py --base-url https://football.example.com --dry-run
+uv run python evals/run.py --base-url https://football.example.com
+unset FOOTBALL_RESULTS_EVAL_API_KEY
+~~~
+
+The ground truth reads send it as `X-API-Key`, `cli` runs get it as `FOOTBALL_RESULTS_API_KEY`
+(the CLI sends it only to `--base-url`), and `mcp` runs read an MCP config with the header from a
+0600 file outside the agent's work directory, deleted when the run ends. Each run gets an empty working directory: in `cli` mode it holds only the consumer
 skill in `.github/skills/`, and the agent may run only `football-results`; in `mcp` mode the
 shell is denied and the only extra tool is the MCP server. File writes, memories, URL fetches,
 `curl`, and `wget` are denied in both.

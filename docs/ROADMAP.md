@@ -109,12 +109,14 @@ How to use this list:
   reflects the change.
 - If scope changes, edit this list in the same PR.
 
-**Next up: item 22 (home server deployment), from 22g (go-live).** Plan in
-[SELF-HOSTED.md](SELF-HOSTED.md), decided 2026-11-27 ([ADR 0011](adr/0011-home-server-runs-single-node-k3s-with-flux.md)).
-Item 15 (MCP Registry) waits: its only open sub-task is published by hand from the release tag
-after the first deployment. Item 20 (built-in OAuth for chat clients) was taken ahead of 22 on
-request; its last sub-task (20g) needs the deployed instance. The next unchecked code item after
-22 is 17d (a further primary provider; name the competition first).
+**Next up: 20g (connect claude.ai and ChatGPT to the home instance by hand).** Item 22 is live
+since 2026-11-29 ([SELF-HOSTED.md](SELF-HOSTED.md)). 20g first switches on the built-in
+authorization server for that instance (`FOOTBALL_RESULTS_OAUTH_BUILTIN` and
+`FOOTBALL_RESULTS_OAUTH_CLIENT_HOSTS` in the `homelab` overlay's ConfigMap), then follows
+[evals/CHAT_CLIENTS.md](../evals/CHAT_CLIENTS.md). After 20g comes 17d (a further primary
+provider; name the competition first). Item 15 (MCP Registry) waits for a public demo instance:
+its only open sub-task is published by hand from the release tag, and `server.json` needs the demo
+host (ADR 0009); the home instance is private.
 
 ### Phase 0: Foundations
 
@@ -591,7 +593,7 @@ the maintainer runs `scripts/publish-wizard.sh`.
         0.27.0
   - [ ] 20g. Connect claude.ai and ChatGPT to the deployed private instance by hand (operator
         step, after item 22)
-- [ ] **22. Home server deployment** (decided 2026-11-27, [SELF-HOSTED.md](SELF-HOSTED.md),
+- [x] **22. Home server deployment** (decided 2026-11-27, [SELF-HOSTED.md](SELF-HOSTED.md),
       [ADR 0011](adr/0011-home-server-runs-single-node-k3s-with-flux.md)): a private instance on a
       single-node k3s cluster at home, delivered by Flux from GHCR images, public through a
       Cloudflare Tunnel, administered over Tailscale. Nothing is published (no `v*` tag)
@@ -611,5 +613,7 @@ the maintainer runs `scripts/publish-wizard.sh`.
         host playbook (operator step)
   - [x] 22f. App overlay and first deploy: secrets, image automation, keys file via `toolbox`,
         external checks including the forwarded-address check (operator step)
-  - [ ] 22g. Go-live: UptimeRobot, evals once by hand; tick DEPLOYMENT.md's
-        GitHub blocker
+  - [x] 22g. Go-live: UptimeRobot, evals once by hand; tick DEPLOYMENT.md's
+        GitHub blocker. UptimeRobot keyword monitor on `/health` (alert test passed); evals
+        22/22 task-modes against the instance with a 1-day key (`FOOTBALL_RESULTS_EVAL_API_KEY`,
+        added here); past seasons not imported (2026-11-29)
