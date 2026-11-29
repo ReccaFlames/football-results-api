@@ -4,15 +4,22 @@ Operation IDs are snake_case and part of the public contract: the CLI, skill, ll
 surfaces are derived from them, so never rename one without a deprecation.
 """
 
+from collections.abc import Callable
 from typing import Annotated, Any
 
 from fastapi import FastAPI, Query
 from pydantic.json_schema import models_json_schema
 
+from app.access import PUBLIC_OPERATIONS
 from app.contract import MAX_LIMIT
 from app.models import Problem
 from app.problems import PROBLEM_MEDIA_TYPE, problem_body
 from app.seasons import SEASON_PATTERN
+
+API_KEY_SCHEME = "APIKeyHeader"
+# `{}` makes the key optional: Swagger UI still sends it once authorised.
+OPTIONAL_API_KEY: list[dict[str, list[str]]] = [{}, {API_KEY_SCHEME: []}]
+REQUIRED_API_KEY: list[dict[str, list[str]]] = [{API_KEY_SCHEME: []}]
 
 API_DESCRIPTION = """\
 Football fixtures, results, standings, and teams imported from external sources and refreshed
@@ -412,8 +419,14 @@ def job_conflict(path: str) -> dict[str, Any]:
     )
 
 
-def install_openapi(app: FastAPI) -> None:
-    """Add the `Problem` schema, which responses reference under `application/problem+json`."""
+def install_openapi(app: FastAPI, *, key_required: Callable[[], bool]) -> None:
+    """Add the `Problem` schema, which responses reference under `application/problem+json`, and
+    document-level `X-API-Key` security so Swagger UI sends the key to every operation.
+
+    The key is optional (it selects the caller's quota) unless the instance is private
+    (`key_required()`); then only `PUBLIC_OPERATIONS` keep it optional. Operations with their
+    own security (admin key) are unchanged.
+    """
     generate = app.openapi
 
     def openapi() -> dict[str, Any]:
@@ -422,6 +435,21 @@ def install_openapi(app: FastAPI) -> None:
             [(Problem, "validation")], ref_template="#/components/schemas/{model}"
         )
         schema.setdefault("components", {}).setdefault("schemas", {}).update(definitions["$defs"])
-        return schema
+        if not key_required():
+            return {**schema, "security": OPTIONAL_API_KEY}
+        paths = {
+            path: {
+                method: (
+                    {**operation, "security": OPTIONAL_API_KEY}
+                    if isinstance(operation, dict)
+                    and operation.get("operationId") in PUBLIC_OPERATIONS
+                    and "security" not in operation
+                    else operation
+                )
+                for method, operation in item.items()
+            }
+            for path, item in schema.get("paths", {}).items()
+        }
+        return {**schema, "paths": paths, "security": REQUIRED_API_KEY}
 
     app.openapi = openapi  # type: ignore[method-assign]
