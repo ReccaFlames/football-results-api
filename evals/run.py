@@ -13,6 +13,7 @@ import argparse
 import json
 import math
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -33,6 +34,8 @@ MODES = ("cli", "mcp")
 COMMON_DENY = ("write", "memory", "url", "shell(curl:*)", "shell(wget:*)")
 # Opt-in key for a private instance; your own FOOTBALL_RESULTS_API_KEY never reaches the agent.
 EVAL_KEY_ENV = "FOOTBALL_RESULTS_EVAL_API_KEY"
+# `football-results` as a whole command or one part of a compound one (`cd dir && football-results`).
+CLI_COMMAND = re.compile(r"(?:^|&&|\|\||[;|])\s*football-results(?:\s|$)")
 
 
 @dataclass
@@ -87,7 +90,10 @@ def read_events(jsonl: str) -> Transcript:
 
 def used_tool_under_test(mode: str, transcript: Transcript) -> bool:
     if mode == "cli":
-        return any(t.startswith("shell: football-results") for t in transcript.tools)
+        return any(
+            t.startswith("shell: ") and CLI_COMMAND.search(t.removeprefix("shell: "))
+            for t in transcript.tools
+        )
     return any(t.startswith("football-results") for t in transcript.tools)
 
 
