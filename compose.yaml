@@ -7,7 +7,7 @@ x-logging: &logging
 
 services:
   db:
-    image: postgres:17-alpine
+    image: postgres:19-alpine
     restart: unless-stopped
     logging: *logging
     environment:
@@ -188,7 +188,7 @@ services:
       - "127.0.0.1:${KEYCLOAK_PORT:-8080}:8080"
 
   test-db:
-    image: postgres:17-alpine
+    image: postgres:19-alpine
     profiles: ["test"]
     environment:
       POSTGRES_DB: football_test
