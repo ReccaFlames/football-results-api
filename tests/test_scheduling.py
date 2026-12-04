@@ -40,6 +40,13 @@ def test_future_match_checks_before_kickoff() -> None:
     assert decision.next_check_at == NOW + timedelta(hours=5, minutes=30)
 
 
+def test_check_inside_pre_match_window_waits_for_expected_end() -> None:
+    kickoff = NOW + timedelta(minutes=29, seconds=54)
+    decision = calculate_next_check([fixture(kickoff)], "league", NOW)
+    assert decision.state == "pre_match"
+    assert decision.next_check_at == kickoff + timedelta(minutes=105)
+
+
 def test_in_progress_waits_for_expected_end() -> None:
     kickoff = NOW - timedelta(minutes=30)
     decision = calculate_next_check([fixture(kickoff)], "league", NOW)
