@@ -355,7 +355,7 @@ come from `defaults.schedule` in `config/competitions.yaml` and can be overridde
 - far from a fixture: once a day (`idle_interval`), or once a week (`off_season_interval`) when it
   is more than 30 days away (`off_season_after`);
 - within 24 hours: at most daily, with a final check 30 minutes before kickoff
-  (`pre_match_check_minutes`);
+  (`pre_match_check_minutes`); after that check, the next one is at the match's expected end;
 - during a match: at its expected end (`match_duration_minutes`: 105 for leagues, 135 for cups);
 - while waiting for a posted result: every 5 minutes for the first 30 minutes, then every 15
   minutes up to 4 hours, then hourly (`result_poll_minutes`, `result_poll_until_minutes`);

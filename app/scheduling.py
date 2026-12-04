@@ -128,6 +128,9 @@ def next_check_for_kickoffs(
         candidates = [current + safety_interval]
         if pre_match_check > current:
             candidates.append(pre_match_check)
+        else:
+            # The pre-match check has run: come back when the result is expected.
+            candidates.append(next_kickoff + expected_duration)
         state = "pre_match" if distance <= timedelta(hours=24) else "waiting_for_match"
         return ScheduleDecision(state, min(candidates))
 
