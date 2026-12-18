@@ -126,7 +126,7 @@ services:
 
   # Monitoring: docker compose --profile observability up -d (see README, Observability).
   prometheus:
-    image: prom/prometheus:v3.16.0
+    image: prom/prometheus:v3.17.0
     profiles: ["observability"]
     restart: unless-stopped
     logging: *logging
