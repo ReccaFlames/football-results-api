@@ -173,7 +173,7 @@ services:
   # Example authorization server for OAuth on /mcp (README "OAuth for the MCP server").
   # Development mode on plain HTTP; not for production. No users ship with the realm.
   keycloak:
-    image: quay.io/keycloak/keycloak:26.8.2
+    image: quay.io/keycloak/keycloak:26.8.4-2
     profiles: ["oauth-example"]
     restart: unless-stopped
     logging: *logging
